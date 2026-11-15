@@ -37,7 +37,7 @@ button{font:inherit} .nav button,.identity button,.btn{border:1px solid #553c63;
 <body>
 <header>
 <h1>🏈 Minnesota Vikings Pick a Square</h1>
-<div class="sub">Shared live board • $30 total pot • $15 halftime + $15 final • Auto Sync v7 — Official results only</div><div class="small" id="syncStatus">Checking live updates…</div>
+<div class="sub">Shared live board • $30 total pot • $15 halftime + $15 final • Auto Sync v8 — Quarter-by-quarter scores</div><div class="small" id="syncStatus">Checking live updates…</div>
 <div class="identity">You are: <strong id="who">Not registered</strong><button onclick="openRegistration()">Change player</button></div>
 <div class="nav" id="nav"></div>
 </header>
@@ -170,14 +170,20 @@ function renderNav(){
   document.getElementById("nav").innerHTML=games.map((g,i)=>`<button class="${i===active?"active":""}" onclick="showBoard(${i})">${g.phase==="PRE"?"P":"W"}${g.week}</button>`).join("");
 }
 
+function quarterTable(L){
+  if(!L?.quarters)return "";
+  const v=L.quarters.vikings||[],o=L.quarters.opponent||[];
+  const cell=x=>x==null?"—":esc(x);
+  return `<div style="overflow-x:auto;margin-top:14px"><table style="width:100%;border-collapse:collapse;text-align:center"><thead><tr><th style="text-align:left;padding:8px">Team</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th><th>Total</th></tr></thead><tbody><tr><td style="text-align:left;padding:8px">Vikings</td>${[0,1,2,3].map(j=>`<td>${cell(v[j])}</td>`).join("")}<td><b>${cell(L.vikings?.score)}</b></td></tr><tr><td style="text-align:left;padding:8px">${esc(L.opponent?.name||"Opponent")}</td>${[0,1,2,3].map(j=>`<td>${cell(o[j])}</td>`).join("")}<td><b>${cell(L.opponent?.score)}</b></td></tr></tbody></table></div>`;
+}
 function scoreboardHtml(i){
   const g=games[i],k=g.kickoff?new Date(g.kickoff).getTime():null;
   const final=scores[i].final;
-  if(final)return `<div class="scoreboard"><div class="scoretop"><span>FINAL</span><span></span></div><div class="teams"><div class="team"><div>Minnesota Vikings</div><div class="score">${final.vik}</div></div><b>VS</b><div class="team"><div>${esc(g.opponent)}</div><div class="score">${final.opp}</div></div></div></div>`;
+  if(final)return `<div class="scoreboard"><div class="scoretop"><span>FINAL</span><span></span></div><div class="teams"><div class="team"><div>Minnesota Vikings</div><div class="score">${final.vik}</div></div><b>VS</b><div class="team"><div>${esc(g.opponent)}</div><div class="score">${final.opp}</div></div></div>${quarterTable(live[i])}</div>`;
   if(!k||Date.now()<k)return `<div class="scoreboard"><div class="scoretop"><span>Live Scoreboard</span><span>Game has not started</span></div></div>`;
   const L=live[i];
   if(!L?.found)return `<div class="scoreboard"><div class="scoretop"><span>Live Scoreboard</span><span>Waiting for live data</span></div></div>`;
-  return `<div class="scoreboard"><div class="scoretop"><span>${esc(L.status?.periodLabel||"LIVE")}</span><span>${esc(L.status?.displayClock||"")}</span></div><div class="teams"><div class="team"><div>Minnesota Vikings</div><div class="score">${L.vikings?.score??0}</div></div><b>VS</b><div class="team"><div>${esc(L.opponent?.name||g.opponent)}</div><div class="score">${L.opponent?.score??0}</div></div></div><div class="poss">${L.possession?.name?esc(L.possession.name)+" has the ball":"Possession unavailable"}</div></div>`;
+  return `<div class="scoreboard"><div class="scoretop"><span>${esc(L.status?.periodLabel||"LIVE")}</span><span>${esc(L.status?.displayClock||"")}</span></div><div class="teams"><div class="team"><div>Minnesota Vikings</div><div class="score">${L.vikings?.score??0}</div></div><b>VS</b><div class="team"><div>${esc(L.opponent?.name||g.opponent)}</div><div class="score">${L.opponent?.score??0}</div></div></div><div class="poss">${L.possession?.name?esc(L.possession.name)+" has the ball":"Possession unavailable"}</div>${quarterTable(L)}</div>`;
 }
 
 function outcomeHtml(i,period){
@@ -251,7 +257,7 @@ async function autoAssign(i){
   await refresh(false);
 }
 
-function scoreDate(g){if(!g.kickoff)return null;const d=new Date(g.kickoff);return `${d.getFullYear()}${String(d.getMonth()+1).padStart(2,"0")}${String(d.getDate()).padStart(2,"0")}`}
+function scoreDate(g){if(!g.kickoff)return null;return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(g.kickoff)).replace(/[^0-9]/g,"")}
 async function saveScore(i,period,v,o){
   const score={vik:Number(v),opp:Number(o)};
   const payload={game_index:i,updated_at:new Date().toISOString()};
