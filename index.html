@@ -290,13 +290,13 @@ async function syncGame(i){
 
   try{
     const r=await fetch(`${SCORE_URL}?date=${d}&opponent=${encodeURIComponent(g.opponent)}`,{cache:"no-store"});
-    if(!r.ok){console.warn("Score service HTTP",r.status);document.getElementById("syncStatus").textContent="Score feed unavailable — retrying";return;}
+    if(!r.ok){console.warn("Score service HTTP",r.status);return `Score feed HTTP ${r.status} — retrying`;}
 
     const data=await r.json();
-    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);if(i===active){live[i]={found:false};render();document.getElementById("syncStatus").textContent="Game not found in ESPN feed — retrying";}return;}
+    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);if(i===active){live[i]={found:false};render();document.getElementById("syncStatus").textContent="Game not found in score feeds — retrying";}return `Game not found in score feeds — retrying`;}
 
     const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-    if(norm(data.opponent?.name)!==norm(g.opponent)){console.warn("Opponent mismatch",data.opponent?.name,g.opponent);if(i===active)document.getElementById("syncStatus").textContent="Opponent mismatch in score feed";return;}
+    if(norm(data.opponent?.name)!==norm(g.opponent)){console.warn("Opponent mismatch",data.opponent?.name,g.opponent);if(i===active)document.getElementById("syncStatus").textContent="Opponent mismatch in score feed";return "Opponent mismatch in score feed";}
 
     live[i]={...data,gameIndex:i};
     let changed=false;
@@ -326,6 +326,7 @@ async function syncGame(i){
     }
   }catch(e){
     console.warn("score sync",e);
+    return "Score connection failed — retrying";
   }
 }
 async function syncRelevant(){
@@ -339,10 +340,10 @@ async function syncRelevant(){
     }
   }
 
-  if(jobs.length)await Promise.allSettled(jobs);
-
+  const results=jobs.length?await Promise.allSettled(jobs):[];
+  const failures=results.filter(r=>r.status==="fulfilled"&&typeof r.value==="string").map(r=>r.value);
   const el=document.getElementById("syncStatus");
-  if(el)el.textContent=`Live scores checked ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}`;
+  if(el)el.textContent=failures.length?failures[0]:`Live scores updated ${new Date().toLocaleTimeString([], {hour:"numeric",minute:"2-digit",second:"2-digit"})}`;
 }
 async function refresh(jumpToCurrent=false){const viewed=active;await loadAll();active=jumpToCurrent?currentIndex():viewed;renderNav();render()}
 
