@@ -257,7 +257,7 @@ async function autoAssign(i){
   await refresh(false);
 }
 
-function scoreDate(g){if(!g.kickoff)return null;return new Intl.DateTimeFormat("en-CA",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(g.kickoff)).replace(/[^0-9]/g,"")}
+function scoreDate(g){if(!g.kickoff)return null;const parts=new Intl.DateTimeFormat("en-US",{timeZone:"America/Chicago",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(g.kickoff));const val=t=>parts.find(p=>p.type===t)?.value||"";return val("year")+val("month")+val("day")}
 async function saveScore(i,period,v,o){
   const score={vik:Number(v),opp:Number(o)};
   const payload={game_index:i,updated_at:new Date().toISOString()};
@@ -269,7 +269,7 @@ async function saveScore(i,period,v,o){
     payload.completed_at=new Date().toISOString();
   }
 
-  const {error}=await sb.from("board_game_results").upsert({...scores[i],...payload,half_result:period==="half"?score:scores[i].half,final_result:period==="final"?score:scores[i].final},{onConflict:"game_index"});
+  const {error}=await sb.from("board_game_results").upsert({...payload,half_result:period==="half"?score:scores[i].half,final_result:period==="final"?score:scores[i].final},{onConflict:"game_index"});
   if(error){
     console.warn("save score",error);
     return false;
@@ -290,10 +290,10 @@ async function syncGame(i){
 
   try{
     const r=await fetch(`${SCORE_URL}?date=${d}&opponent=${encodeURIComponent(g.opponent)}`,{cache:"no-store"});
-    if(!r.ok){console.warn("Score service HTTP",r.status);return;}
+    if(!r.ok){console.warn("Score service HTTP",r.status);document.getElementById("syncStatus").textContent="Score feed unavailable — retrying";return;}
 
     const data=await r.json();
-    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);return;}
+    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);if(i===active)document.getElementById("syncStatus").textContent="Game feed pending — retrying";return;}
 
     const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
     if(norm(data.opponent?.name)!==norm(g.opponent)){console.warn("Opponent mismatch",data.opponent?.name,g.opponent);return;}
