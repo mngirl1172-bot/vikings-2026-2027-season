@@ -219,7 +219,7 @@ function render(){
   </section>`;
 }
 
-function showBoard(i){active=i;renderNav();render();if(games[i].kickoff&&Date.now()>=new Date(games[i].kickoff).getTime()&&!scores[i].final)syncGame(i)}
+function showBoard(i){active=i;renderNav();render();if(games[i].kickoff&&Date.now()>=new Date(games[i].kickoff).getTime())syncGame(i)}
 
 async function loadAll(){
   const [n,p,r]=await Promise.all([
@@ -293,10 +293,10 @@ async function syncGame(i){
     if(!r.ok){console.warn("Score service HTTP",r.status);document.getElementById("syncStatus").textContent="Score feed unavailable — retrying";return;}
 
     const data=await r.json();
-    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);if(i===active)document.getElementById("syncStatus").textContent="Game feed pending — retrying";return;}
+    if(!data?.found){console.warn("Score service did not find game",g.opponent,d,data);if(i===active){live[i]={found:false};render();document.getElementById("syncStatus").textContent="Game not found in ESPN feed — retrying";}return;}
 
     const norm=s=>String(s||"").toLowerCase().replace(/[^a-z0-9]/g,"");
-    if(norm(data.opponent?.name)!==norm(g.opponent)){console.warn("Opponent mismatch",data.opponent?.name,g.opponent);return;}
+    if(norm(data.opponent?.name)!==norm(g.opponent)){console.warn("Opponent mismatch",data.opponent?.name,g.opponent);if(i===active)document.getElementById("syncStatus").textContent="Opponent mismatch in score feed";return;}
 
     live[i]={...data,gameIndex:i};
     let changed=false;
@@ -334,7 +334,7 @@ async function syncRelevant(){
 
   for(let i=0;i<games.length;i++){
     const k=games[i].kickoff;
-    if(k&&now>=new Date(k).getTime()&&(now-new Date(k).getTime()<8*60*60*1000||!scores[i].half||!scores[i].final)){
+    if(k&&now>=new Date(k).getTime()&&(i===active||now-new Date(k).getTime()<8*60*60*1000||!scores[i].half||!scores[i].final)){
       jobs.push(syncGame(i));
     }
   }
@@ -360,8 +360,8 @@ async function init(){
     await loadAll();
     active=currentIndex();
     renderNav();render();subscribe();
-    for(let i=0;i<games.length;i++)await autoAssign(i);
     await syncRelevant();
+    for(let i=0;i<games.length;i++)await autoAssign(i);
     setInterval(syncRelevant,20000);
     // Fallback for missed realtime events and stale open browser tabs.
     setInterval(()=>refresh(false).catch(e=>console.warn("board refresh",e)),15000);
